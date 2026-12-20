@@ -24,3 +24,8 @@ java -cp out UniqueWordLength cat dog cat tiger
 
 This prints 3 unique words with a total length of 11. Word order depends on
 the hash table's buckets.
+
+## Set exercise tests
+
+After compiling, run `java -cp out SetExercisesTest` to check how repeated
+words affect the average and how repeated student IDs affect call order.

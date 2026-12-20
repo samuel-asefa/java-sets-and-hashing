@@ -1,10 +1,14 @@
+import java.util.ConcurrentModificationException;
+import java.util.Iterator;
+import java.util.NoSuchElementException;
 import java.util.StringJoiner;
 
-public class HashKeeper<E> {
+public class HashKeeper<E> implements Iterable<E> {
     private static final Object DELETED = new Object();
     private static final double LOAD_FACTOR = 0.75;
     private Object[] table;
     private int size;
+    private int modCount;
 
     public HashKeeper(int capacity) {
         if (capacity <= 0) {
@@ -50,6 +54,7 @@ public class HashKeeper<E> {
         }
         table[index] = DELETED;
         size--;
+        modCount++;
         return true;
     }
 
@@ -64,6 +69,7 @@ public class HashKeeper<E> {
         }
         table[index] = obj;
         size++;
+        modCount++;
     }
 
     public void printBuckets() {
@@ -74,13 +80,40 @@ public class HashKeeper<E> {
         System.out.println(buckets);
     }
 
+    // Visit live values in bucket order, skipping empty and deleted slots.
+    @Override
+    public Iterator<E> iterator() {
+        return new Iterator<>() {
+            private final int expectedModCount = modCount;
+            private int index;
+
+            @Override
+            public boolean hasNext() {
+                if (modCount != expectedModCount) {
+                    throw new ConcurrentModificationException();
+                }
+                while (index < table.length && !occupied(index)) {
+                    index++;
+                }
+                return index < table.length;
+            }
+
+            @Override
+            @SuppressWarnings("unchecked")
+            public E next() {
+                if (!hasNext()) {
+                    throw new NoSuchElementException();
+                }
+                return (E) table[index++];
+            }
+        };
+    }
+
     @Override
     public String toString() {
         StringJoiner values = new StringJoiner(", ");
-        for (int i = 0; i < table.length; i++) {
-            if (occupied(i)) {
-                values.add(table[i].toString());
-            }
+        for (E value : this) {
+            values.add(value.toString());
         }
         return values.toString();
     }
@@ -92,6 +125,7 @@ public class HashKeeper<E> {
     public void rehash() {
         Object[] oldTable = table;
         table = new Object[oldTable.length * 2];
+        modCount++;
         for (Object value : oldTable) {
             if (value != null && value != DELETED) {
                 table[findSlot(value)] = value;
